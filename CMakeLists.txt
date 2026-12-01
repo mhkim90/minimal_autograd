@@ -127,6 +127,89 @@ if(_AUTOGRAD_HAS_OPENMP)
     target_link_libraries(autograd PUBLIC OpenMP::OpenMP_CXX)
 endif()
 
+set(_autograd_cuda_value_v1 FALSE)
+
+# Use the source-file try_compile signature available in CMake 3.18. It
+# propagates the compiler, toolchain and language/per-config flags. Mirror
+# inherited target options/definitions as usage requirements so language and
+# config generator expressions are evaluated in the actual probe compilation.
+function(_autograd_check_cuda_value_v1 result)
+    set(_probe_dir "${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/AutogradCudaValueV1Probe")
+    file(MAKE_DIRECTORY "${_probe_dir}")
+    file(WRITE "${_probe_dir}/abi.cpp" [=[
+#include "autograd/extension/cuda_conv2d_value.h"
+int main() {}
+]=])
+    file(WRITE "${_probe_dir}/driver_api.cu" [=[
+#include <cuda_runtime.h>
+#include "autograd/extension/cuda_conv2d_value.h"
+#include <cudaTypedefs.h>
+
+// Compile and link only; do not run or require a device at configure time.
+int main() {
+    void* current = nullptr;
+    void* attribute = nullptr;
+    if (cudaGetDriverEntryPoint("cuCtxGetCurrent", &current, cudaEnableLegacyStream) != cudaSuccess ||
+        cudaGetDriverEntryPoint("cuPointerGetAttribute", &attribute, cudaEnableLegacyStream) != cudaSuccess ||
+        !current || !attribute) return 1;
+    CUcontext context = nullptr;
+    return reinterpret_cast<PFN_cuCtxGetCurrent>(current)(&context) != CUDA_SUCCESS ||
+           reinterpret_cast<PFN_cuPointerGetAttribute>(attribute)(
+               &context, CU_POINTER_ATTRIBUTE_CONTEXT, CUdeviceptr{}) != CUDA_SUCCESS;
+}
+]=])
+    add_library(_autograd_cuda_value_v1_probe_usage INTERFACE IMPORTED)
+    get_property(_options TARGET autograd PROPERTY COMPILE_OPTIONS)
+    get_property(_target_definitions TARGET autograd PROPERTY COMPILE_DEFINITIONS)
+    get_directory_property(_definitions COMPILE_DEFINITIONS)
+    get_property(_includes TARGET autograd PROPERTY INCLUDE_DIRECTORIES)
+    set_target_properties(_autograd_cuda_value_v1_probe_usage PROPERTIES
+        INTERFACE_COMPILE_OPTIONS "${_options}"
+        INTERFACE_COMPILE_DEFINITIONS "${_definitions};${_target_definitions};AUTOGRAD_CUDA_VALUE_V1_PROVIDER"
+        INTERFACE_INCLUDE_DIRECTORIES "${_includes}")
+    set(_probe_libs _autograd_cuda_value_v1_probe_usage CUDA::cudart Eigen3::Eigen)
+    if(_AUTOGRAD_HAS_OPENMP)
+        list(APPEND _probe_libs OpenMP::OpenMP_CXX)
+    endif()
+
+    set(CMAKE_TRY_COMPILE_TARGET_TYPE EXECUTABLE)
+    if(CMAKE_CONFIGURATION_TYPES)
+        set(_configs ${CMAKE_CONFIGURATION_TYPES})
+    elseif(CMAKE_BUILD_TYPE)
+        set(_configs "${CMAKE_BUILD_TYPE}")
+    else()
+        set(_configs "__no_build_type__")
+    endif()
+    set(_qualified TRUE)
+    foreach(_config IN LISTS _configs)
+        set(CMAKE_TRY_COMPILE_CONFIGURATION "${_config}")
+        set(_label "${_config}")
+        if(_config STREQUAL "__no_build_type__")
+            set(CMAKE_TRY_COMPILE_CONFIGURATION "")
+            set(_label default)
+        endif()
+        try_compile(_cxx_ok "${_probe_dir}/cxx" "${_probe_dir}/abi.cpp"
+            CXX_STANDARD ${_AUTOGRAD_CXX_STD} CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF
+            LINK_LIBRARIES ${_probe_libs} OUTPUT_VARIABLE _cxx_log)
+        try_compile(_cuda_ok "${_probe_dir}/cuda" "${_probe_dir}/driver_api.cu"
+            CUDA_STANDARD ${_AUTOGRAD_CXX_STD} CUDA_STANDARD_REQUIRED ON
+            CMAKE_FLAGS "-DCMAKE_CUDA_ARCHITECTURES:STRING=${AUTOGRAD_CUDA_ARCHITECTURES}"
+            LINK_LIBRARIES ${_probe_libs} OUTPUT_VARIABLE _cuda_log)
+        file(WRITE "${_probe_dir}/cxx-${_label}.log" "${_cxx_log}")
+        file(WRITE "${_probe_dir}/cuda-${_label}.log" "${_cuda_log}")
+        message(STATUS "CUDA Conv2d value v1 probes (${_label}): CXX=${_cxx_ok}, CUDA=${_cuda_ok}")
+        if(NOT _cxx_ok OR NOT _cuda_ok)
+            set(_qualified FALSE)
+        endif()
+        unset(_cxx_ok CACHE)
+        unset(_cuda_ok CACHE)
+    endforeach()
+    if(NOT _qualified)
+        message(STATUS "Omitting optional CUDA Conv2d value v1; see ${_probe_dir} for probe output")
+    endif()
+    set(${result} ${_qualified} PARENT_SCOPE)
+endfunction()
+
 if(AUTOGRAD_USE_CUDA)
     # The backend macro is an implementation detail of the built library. It
     # must not become part of the installed normal target's ABI contract.
@@ -145,6 +228,21 @@ if(AUTOGRAD_USE_CUDA)
         # A shared library records cudart in its own runtime dependency list;
         # consumers of the normal target do not need to discover the toolkit.
         target_link_libraries(autograd PRIVATE CUDA::cudart)
+        if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND
+           CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$" AND
+           CMAKE_SIZEOF_VOID_P EQUAL 8 AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND
+           CMAKE_CUDA_COMPILER_ID STREQUAL "NVIDIA")
+            _autograd_check_cuda_value_v1(_autograd_cuda_value_v1)
+            if(_autograd_cuda_value_v1)
+                target_compile_definitions(autograd PRIVATE AUTOGRAD_CUDA_VALUE_V1_PROVIDER)
+                # Check the actual host ABI flags, not just the nvcc host pass.
+                target_compile_options(autograd PRIVATE
+                    "$<$<COMPILE_LANGUAGE:CXX>:-include${CMAKE_CURRENT_SOURCE_DIR}/include/autograd/extension/cuda_conv2d_value.h>")
+                set(_cuda_value_map "${CMAKE_CURRENT_SOURCE_DIR}/cmake/autograd_cuda_value_v1.map")
+                target_link_options(autograd PRIVATE "LINKER:--version-script,${_cuda_value_map}")
+                set_property(TARGET autograd APPEND PROPERTY LINK_DEPENDS "${_cuda_value_map}")
+            endif()
+        endif()
     else()
         # Static consumers need cudart at their final link, but must not
         # inherit CUDA headers or the backend compile definition.
@@ -324,6 +422,19 @@ if(AUTOGRAD_BUILD_TESTS)
         target_link_libraries(test_cuda_core PRIVATE autograd::autograd)
         target_include_directories(test_cuda_core PRIVATE test)
         add_test(NAME test_cuda_core COMMAND test_cuda_core)
+
+        if(_autograd_cuda_value_v1)
+            add_executable(test_cuda_conv2d_value_v1 test/test_cuda_conv2d_value_v1.cpp)
+            target_link_libraries(test_cuda_conv2d_value_v1 PRIVATE
+                autograd::autograd CUDA::cudart ${CMAKE_DL_LIBS})
+            add_test(NAME test_cuda_conv2d_value_v1_host COMMAND test_cuda_conv2d_value_v1
+                host $<TARGET_FILE:autograd>)
+            set_tests_properties(test_cuda_conv2d_value_v1_host PROPERTIES
+                ENVIRONMENT "CUDA_VISIBLE_DEVICES=" TIMEOUT 15)
+            add_test(NAME test_cuda_conv2d_value_v1_device COMMAND test_cuda_conv2d_value_v1
+                device $<TARGET_FILE:autograd>)
+            set_tests_properties(test_cuda_conv2d_value_v1_device PROPERTIES TIMEOUT 120)
+        endif()
 
         add_executable(test_cuda_fft test/test_cuda_fft.cpp)
         target_link_libraries(test_cuda_fft PRIVATE autograd::autograd)

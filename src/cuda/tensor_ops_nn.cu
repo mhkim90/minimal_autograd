@@ -4,6 +4,15 @@
 
 #include <cuda_runtime.h>
 
+#ifdef AUTOGRAD_CUDA_VALUE_V1_PROVIDER
+#include "autograd/extension/cuda_conv2d_value.h"
+
+#include <cudaTypedefs.h>
+
+#include <type_traits>
+#include <utility>
+#endif
+
 #include <cstddef>
 #include <sstream>
 #include <stdexcept>
@@ -81,6 +90,143 @@ __global__ void conv2d_forward_kernel(const float* input, const float* weight,
     }
     out[i] = value;
 }
+
+// Use the same direct kernel and configuration in both forward paths.
+static cudaError_t launch_conv2d_direct(const float* input, const float* weight,
+                                        const float* bias, float* out,
+                                        int total, int N, int C, int H, int W,
+                                        int OC, int kH, int kW, int stride,
+                                        int pad, int oH, int oW) noexcept {
+    void* args[] = {&input, &weight, &bias, &out, &total, &N, &C, &H, &W,
+                    &OC, &kH, &kW, &stride, &pad, &oH, &oW};
+    return cudaLaunchKernel(reinterpret_cast<const void*>(conv2d_forward_kernel),
+                            dim3(blocks(total)), dim3(256), args, 0, nullptr);
+}
+
+#ifdef AUTOGRAD_CUDA_VALUE_V1_PROVIDER
+using namespace cuda_conv2d_value_v1;
+
+// All Tensor CUDA allocations are made on the primary context via the existing
+// factory. Verify that context is already current before using that factory
+// (which reselects the device). Ordinals alone do not detect foreign contexts
+// on the same device. Resolve via cudart, without a libcuda link dependency.
+static Status check_conv2d_context(int device, const float* input,
+                                   const float* weight, const float* bias) noexcept {
+    if (cudaPeekAtLastError() != cudaSuccess) return cuda_context_error;
+    int current = -1;
+    if (cudaGetDevice(&current) != cudaSuccess) return cuda_context_error;
+    if (current != device) return invalid_input;
+    void* get_current_fn = nullptr;
+    void* get_attribute_fn = nullptr;
+    if (cudaGetDriverEntryPoint("cuCtxGetCurrent", &get_current_fn,
+                                cudaEnableLegacyStream) != cudaSuccess ||
+        cudaGetDriverEntryPoint("cuPointerGetAttribute", &get_attribute_fn,
+                                cudaEnableLegacyStream) != cudaSuccess) {
+        return cuda_context_error;
+    }
+    if (!get_current_fn || !get_attribute_fn) return unsupported;
+    const auto get_current = reinterpret_cast<PFN_cuCtxGetCurrent>(get_current_fn);
+    const auto get_attribute = reinterpret_cast<PFN_cuPointerGetAttribute>(get_attribute_fn);
+    CUcontext context = nullptr;
+    if (get_current(&context) != CUDA_SUCCESS || !context) return cuda_context_error;
+    for (const float* data : {input, weight, bias}) {
+        CUcontext owner = nullptr;
+        if (get_attribute(&owner, CU_POINTER_ATTRIBUTE_CONTEXT,
+                          reinterpret_cast<CUdeviceptr>(data)) != CUDA_SUCCESS) {
+            return cuda_context_error;
+        }
+        if (owner != context) return invalid_input;
+    }
+    return cudaPeekAtLastError() == cudaSuccess ? queued : cuda_context_error;
+}
+
+struct Conv2dWork {
+    Tensor input;
+    Tensor weight;
+    Tensor bias;
+    Tensor result;
+};
+
+static_assert(std::is_nothrow_move_assignable_v<Tensor> &&
+              std::is_nothrow_move_constructible_v<Tensor>);
+
+static std::int32_t checked_conv2d_forward(const Tensor* input, const Tensor* weight,
+                                          const Tensor* bias, std::int32_t pad,
+                                          Tensor* output) noexcept {
+    try {
+        if (!input || !weight || !bias || !output || output == input ||
+            output == weight || output == bias || !output->empty()) {
+            return invalid_input;
+        }
+        const auto& in = input->shape().sizes;
+        const auto& w = weight->shape().sizes;
+        const auto& b = bias->shape().sizes;
+        if (in.size() != 4 || w.size() != 4 || b.size() != 1 ||
+            in[0] != 1 || in[1] != 1 || w[0] != 1 || w[1] != 1 || b[0] != 1 ||
+            in[2] < 1 || in[2] > 512 || in[3] != in[2] ||
+            w[2] < 3 || w[2] > 129 || w[3] != w[2] || w[2] % 2 != 1 ||
+            pad != w[2] / 2) {
+            return invalid_input;
+        }
+        // Bounds above prove signed indexing, coordinates [-64,575], byte
+        // counts <= 512*512*4, and the last of <=1024 blocks of 256 threads.
+        // Tensor has only canonical dense FP32 storage (no separate strides).
+        const int side = static_cast<int>(in[2]);
+        const int kernel = static_cast<int>(w[2]);
+        const int area = side * side;
+        if (input->elements() != static_cast<std::size_t>(area) ||
+            weight->elements() != static_cast<std::size_t>(kernel * kernel) ||
+            bias->elements() != 1) {
+            return invalid_input;
+        }
+        const auto device = input->device();
+        if (!device.is_cuda() || device.index() < 0 ||
+            device != weight->device() || device != bias->device()) {
+            return invalid_input;
+        }
+        const auto* x = detail::CudaTensorAccess::cuda_data_const(*input);
+        const auto* k = detail::CudaTensorAccess::cuda_data_const(*weight);
+        const auto* bias_data = detail::CudaTensorAccess::cuda_data_const(*bias);
+        if (!x || !k || !bias_data) return invalid_input;
+        const auto context_status = check_conv2d_context(device.index(), x, k, bias_data);
+        if (context_status != queued) return context_status;
+
+        std::unique_ptr<Conv2dWork> work;
+        try {
+            // Tensor::to(same device) is a shallow share without CUDA work.
+            work.reset(new Conv2dWork{input->to(device), weight->to(device), bias->to(device),
+                                     Tensor::empty(input->shape(), device)});
+        } catch (...) {
+            return output_allocation_failure;
+        }
+        auto* dst = detail::CudaTensorAccess::cuda_data_mutable(work->result);
+        if (!dst) return internal_failure;
+        if (cudaPeekAtLastError() != cudaSuccess) return cuda_context_error;
+        const auto launch = launch_conv2d_direct(x, k, bias_data, dst, area,
+                                                  1, 1, side, side, 1,
+                                                  kernel, kernel, 1, pad, side, side);
+        if (launch != cudaSuccess || cudaPeekAtLastError() != cudaSuccess) {
+            // A runtime error need not prove that the launch was not submitted.
+            // Keep all buffers alive until the legacy stream can be drained.
+            if (cudaStreamSynchronize(cudaStreamLegacy) != cudaSuccess) {
+                // No completion proof: retain ownership for process lifetime.
+                // The failed context is not reusable under this contract.
+                (void)work.release();
+            }
+            return launch_failure;
+        }
+        // Tensor's implicit move only moves its shared_ptr; the original empty
+        // output has no device buffer or allocation to transfer or release.
+        *output = std::move(work->result);
+        return queued;
+    } catch (...) {
+        return internal_failure;
+    }
+}
+
+static constexpr Descriptor conv2d_value_descriptor{
+    24, 1, caller_tensor_abi_tag(true), checked_conv2d_forward};
+#endif
 
 __global__ void conv2d_backward_input_kernel(float* out, const float* g,
                                              const float* weight, int total,
@@ -215,6 +361,13 @@ __global__ void maxpool2d_backward_kernel(float* out, const float* g,
 
 }  // namespace
 
+#ifdef AUTOGRAD_CUDA_VALUE_V1_PROVIDER
+extern "C" __attribute__((visibility("default")))
+const cuda_conv2d_value_v1::Descriptor* autograd_cuda_cxx_conv2d_value_v1() noexcept {
+    return &conv2d_value_descriptor;
+}
+#endif
+
 namespace detail {
 namespace {
 
@@ -275,10 +428,9 @@ Tensor cuda_tensor_conv2d_nchw_forward(const Tensor& input,
             kH, kW, stride, pad, oH, oW);
         finish_kernel("cuda_tensor_conv2d_nchw_im2col");
     }
-    conv2d_forward_kernel<<<blocks(out.elements()), 256>>>(
-        tensor_data(input), tensor_data(weight), tensor_data(bias),
-        tensor_data(out), static_cast<int>(out.elements()), N, C, H, W,
-        OC, kH, kW, stride, pad, oH, oW);
+    (void)launch_conv2d_direct(tensor_data(input), tensor_data(weight), tensor_data(bias),
+                               tensor_data(out), static_cast<int>(out.elements()),
+                               N, C, H, W, OC, kH, kW, stride, pad, oH, oW);
     finish_kernel("cuda_tensor_conv2d_nchw_forward");
     return out;
 }
