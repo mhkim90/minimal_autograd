@@ -1,0 +1,3 @@
+AUTOGRAD_CUDA_VALUE_1 {
+    global: autograd_cuda_cxx_conv2d_value_v1;
+};
