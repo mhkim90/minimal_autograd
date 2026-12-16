@@ -2,15 +2,11 @@
 
 ## 1. Artifact
 
-- identity:
-- audited revision:
-- content source:
-- related authoritative artifacts:
-- audit freshness caveat:
+Identity, audited revision, content source, authoritative related artifacts and freshness caveat.
 
 ## 2. What the Plan Does
 
-Concise summary of outcome, phases, success condition, and non-goals.
+Outcome, phases, success condition and non-goals.
 
 ## 3. Load-Bearing Strengths
 
@@ -18,53 +14,31 @@ Only strengths that materially improve executability or safety.
 
 ## 4. Findings
 
-List findings in severity order. For each:
-
-- severity:
-- evidence:
-- affected phase:
-- failure mode:
-- smallest repair:
-- disposition:
+Severity order. For each: severity, evidence, affected phase, failure mode, smallest repair and disposition.
 
 ## 5. Sequencing and Contract Repairs
 
-Show the minimal corrected ordering and unresolved contract decisions. Do not
-rewrite the whole plan.
+Minimal corrected ordering and unresolved contract decisions; no full rewrite.
 
 ## 6. Phase-Gate Handoff
 
 ### Audit verdict
 
-`ready`, `ready-with-manual-gates`, or `blocked`
+`ready`, `ready-with-manual-gates`, or `blocked`.
 
 ### Global controls
 
-- approved non-goals already present in the plan:
-- unresolved human decisions:
-- characterized-but-not-guaranteed behavior:
-- enforcement gaps:
-- stale-audit triggers specific to this plan:
+The plan's approved non-goals, unresolved human decisions, characterized but unguaranteed behavior, enforcement gaps and plan-specific stale-audit triggers.
 
 ### Per-phase handoff
 
-Repeat for each phase:
-
-- phase identifier and title:
-- dependencies and preconditions:
-- candidate scope globs: `<draft / already approved in plan / unavailable>`
-- red gate and expected right-reason failure:
-- green validation and exit criteria:
-- candidate initial risk level and evidence:
-- stop rules and attempt bound:
-- downstream consumers:
-- blocking findings before this phase:
-- required manual decisions:
+- Phase ID/title, dependencies and preconditions.
+- Candidate scope globs: draft, already approved in plan, or unavailable.
+- Red gate and expected right-reason failure; green validation and exit criteria.
+- Candidate initial risk level and evidence.
+- Stop rules and any explicit attempt bound; if absent, say none specified.
+- Downstream consumers, pre-phase blockers and required manual decisions.
 
 ## 7. Owner Decisions Required
 
-List only unresolved decisions that materially affect scope, contracts,
-sequencing, gates, or safety.
-
-End by stating that candidate boundaries and audit recommendations remain
-unapproved unless the owner explicitly approves them.
+Only unresolved decisions materially affecting scope, contracts, sequencing, gates or safety. End by stating that candidate boundaries and recommendations remain unapproved without explicit owner approval.

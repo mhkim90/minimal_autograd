@@ -9,12 +9,12 @@ Use `mcp__opencode__opencode_run_async` for substantive execution, iteration and
 
 ## Boundary
 
-No selectable `cwd`. Even explicit-cwd tools cannot escape the caller directory (including to `/tmp`). Approved contained checkouts, including other repos, need no repeat approval; containment authorizes no checkout, clone, edit or publication. A requested configured delegate may receive necessary in-scope source/diffs. Changed destinations, unconfigured services, out-of-scope private material, destructive acts and publication need separate authority.
+No selectable `cwd`; explicit-cwd tools cannot escape the caller directory, including to `/tmp`. Approved contained checkouts (even other repositories) need no repeat approval. Containment grants no checkout, clone, edit or publication authority. A requested configured delegate may receive necessary in-scope source/diffs; destination changes, unconfigured services, out-of-scope private material, destructive acts and publication need separate authority.
 
-Before editing, verify checkout and needed capabilities **inside the delegate**. Containment doesn't guarantee linked/common Git metadata access. No universal marker/hash test. Missing native `apply_patch`? Discover an existing permitted shell editor and verify the authorized edit; no installs, probe writes or wider permissions.
+Verify checkout and needed capabilities **inside the delegate** before edits; linked/common Git metadata may be inaccessible. No universal marker/hash test. If native `apply_patch` is absent, find a permitted existing shell editor and verify the authorized edit. No installs, probe writes or permission expansion.
 
-- **Unavailable capability:** suspend affected edits. A reported absence isn't observed failure or denial; wrapper/prose/JSON isn't native execution evidence. After terminal output and scoped state/diff checks, only the controller may start a fresh same-role session under unchanged authority. Preserve pending effects, provenance, history and limits; reverify capabilities. No repeat approval, blind replay or scope/model switch. Repeated unavailability stops for diagnosis.
-- **Denied access:** stop affected work; never relaunch to evade denial or copy/redirect Git metadata via git-dir, work-tree or symlinks. Only after metadata denial may the owner separately authorize an independent clone. Bind its source/ref/revision, destination, task branch and allowed scope/actions. Preserve dirty originals and plan/P0 provenance; reverify capabilities. Never substitute automatically.
+- **Unavailable capability:** suspend affected edits. Reported absence isn't observed failure or denial; wrapper/prose/JSON isn't native proof. After terminal output and scoped state/diff checks, only the controller may start a fresh same-role session under unchanged authority, without re-approval. Preserve pending effects, provenance, history and limits; reverify capabilities. No blind replay or scope/model switch. Repeated unavailability stops for diagnosis.
+- **Denied access:** stop affected work. Never relaunch to evade denial or copy/redirect Git metadata via git-dir, work-tree or symlinks. Only after metadata denial, the owner can separately authorize an independent clone: bind source/ref/revision, destination, task branch and scope/actions; preserve dirty originals and plan/P0 provenance; reverify capabilities. No automatic substitution.
 
 Implementers only edit/test: no planning, review, staging, commit, publication, PRs or subdelegation. Permissions aren't authorization or a complete sandbox. Never access/expose secrets or credentials.
 
@@ -33,20 +33,20 @@ Use expert preflight by risk. For phase approvals and finish review read [phase-
 
 ## Prompt
 
-Give one self-contained phase/subphase per same-role session: outcome, plan, checkout/dirty state, allowed paths/actions, relevant evidence, meaningful pre-change signal, checks, acceptance/stop criteria, limits and authorized recovery. For experts, give one question, diff/test evidence and evidence needed to decide; verify read access, not editing.
+One self-contained phase/subphase per same-role session: outcome, plan, checkout/dirty state, allowed paths/actions, evidence (including meaningful pre-change signal), checks, acceptance/stop criteria, limits and authorized recovery. Expert: one question, relevant diff/test evidence and evidence needed to decide; verify read access only.
 
 ## Failures and bounded lifecycle
 
-Fix ordinary typos, patches and fixtures within scope, acceptance and budget. A path typo isn't checkout drift; don't search outside scope. A broken fixture isn't valid RED; preparation RED isn't implementation GREEN. End at acceptance. Return recurring blockers with evidence for a changed approach, expert help or owner direction.
+Fix routine typos, patches or fixtures within scope, acceptance and budget. Path typos aren't checkout drift; don't search out of scope. Broken fixtures aren't valid RED; preparation RED isn't implementation GREEN. End at acceptance. Escalate recurring blockers with evidence for a changed approach, expert help or owner direction.
 
-Carry explicit shared limits, consumption and deadlines across sessions, roles, reloads, recovery and review fixes. Stop at exhaustion; renamed stages don't reset budgets. Successors inherit only binding limits. Invent no caps or approval gates.
+Carry explicit shared limits, consumption and deadlines through session, role or stage changes, reload, recovery and review fixes. Stop at exhaustion. Only binding limits carry to successors; invent no caps or approval gates.
 
 For approved Nsight profiling, the controller captures **and converts on the host**; the confined delegate analyzes verified report/SQLite outputs. Follow local profiling notes if available. Host conversion of a sandbox capture is not equivalent; never disable the sandbox or widen permissions.
 
 ## Waiting and reporting
 
-Set checkpoints, maximum wait and synthesis time within any overall deadline. Track required job/command IDs and status; separate runtime from controller/owner wait. Poll the same job to terminal and retrieve output before a verdict, commit, publication or phase advancement. Events without text may show progress; `running` proves only liveness.
+Set checkpoints and maximum wait/synthesis time within any deadline. Track job/command IDs and status; distinguish runtime from controller/owner wait. Events can show progress without text; `running` only shows liveness.
 
-Never duplicate or silently abandon live/unknown work. Cancel only for a stated error, owner/controller stop or declared deadline procedure. Confirm terminal state and retrieve output before authorized replacement. At owner stop/hard deadline report each pending resource, retrieval state and next decision.
+Poll the same job to terminal and retrieve output before verdict, commit, publication, advancement or any authorized replacement. Never duplicate or silently abandon live/unknown work. Cancel only for a stated error, owner/controller stop or declared deadline procedure. At owner stop/hard deadline report pending resources, retrieval state and next decision.
 
 Return changed files, commands/results, allocation history, lineage and blockers. Use authorized invocation/exit/readback evidence, never private logs or fabricated usage. Usage is observational; no quality gate or `usage_mcp`. Cross-repo delivery follows `skill-sync`; never distribute the Codex source-local skill. Claude uses the approved manifest. Use the repository-authorized GitHub route. Where MCP/app is required, never silently use `gh`; reviewers remain read-only.

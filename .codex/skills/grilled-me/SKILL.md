@@ -5,29 +5,12 @@ description: Adversarially self-review your own plan when review is requested or
 
 # Grilled-Me: Adversarial Plan Self-Review
 
-When reviewing a plan you drafted, stress-test it before asking for approval
-as a skeptical senior engineer would:
+Before seeking approval for your own plan, challenge it like a skeptical reviewer:
 
-1. **Assumptions**: what is unverified, what if it is wrong, and did you
-   silently pick one interpretation?
-2. **Scope**: is every step traceable to the request, with no
-   nice-to-haves or "while I'm at it" refactors?
-3. **Risk**: the most likely failure, each step's worst case, and every
-   irreversible step (delete, overwrite, migration) and its rollback.
-4. **Simplicity**: would a smaller plan reach the same goal; can steps
-   merge or go?
-5. **Blind spots**: side effects on other files or systems, existing code
-   that already does part of this, and steps too vague to execute ("fix
-   the issue").
+- **Assumptions:** test unverified premises and alternative interpretations.
+- **Scope:** tie every step to the request; remove adjacent work.
+- **Risk:** name likely failures, worst cases and rollback for irreversible steps.
+- **Simplicity:** remove or combine steps if a smaller plan suffices.
+- **Blind spots:** check side effects, existing solutions and vague steps.
 
-Revise the plan, then report:
-
-```
-[Grilled-Me Review]
-Assumptions confirmed: ...
-Risks identified: ...
-Simplification applied: ...
-Surviving concerns (flagged to user): ...
-```
-
-If nothing changes, state `[Grilled-Me: No issues found]`.
+Revise the plan. Under `[Grilled-Me Review]`, report assumptions confirmed, risks identified, simplifications and surviving concerns. If nothing changes, use `[Grilled-Me: No issues found]`.

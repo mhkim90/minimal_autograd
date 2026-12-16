@@ -17,13 +17,7 @@ route name.
 
 ## Prompt
 
-```text
-Context: <project + phase and relevant files>
-Question: <specific claim, failure mode, or design fork>
-Current evidence: <compact red/green/diff evidence>
-Constraints: read-only; be concise; cite inspected paths
-Return: findings, acceptance concern, and stop/go.
-```
+Give the phase, relevant files, one specific claim or decision, and compact red/green or diff evidence. Ask for concise read-only findings citing inspected paths, acceptance concerns, and stop/go.
 
 ## Job
 

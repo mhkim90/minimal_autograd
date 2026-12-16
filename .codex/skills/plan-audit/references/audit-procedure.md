@@ -1,71 +1,38 @@
 # Audit Procedure
 
-Apply the checks that match the artifact; mark the rest not applicable
-rather than forcing every plan through a code-refactor template.
+Apply relevant checks; mark the rest not applicable.
 
 ## 1. State What the Plan Is Trying to Do
 
-Summarize intended outcome, affected system and users, phases, explicit
-non-goals, and success and rollback conditions. Record any that are absent
-before inferring intent.
+Identify the outcome, affected systems/users, phases, non-goals, success and rollback. Record gaps before inferring intent.
 
 ## 2. Check Scope and Non-Goals
 
-The plan should separate required from follow-up work, name externally
-visible behavior that must not change, identify what may change, and
-exclude tempting adjacent work. Flag a boundary such as `src/**` when a
-narrower vertical slice is possible: drift must stay detectable.
+Separate required work from follow-ups. Name what may change, what visible behavior must stay, and adjacent work to exclude. Flag scope wider than a testable vertical slice; drift must stay detectable.
 
 ## 3. Check Contracts
 
-For code and data interfaces: memory and element order, mutability,
-aliasing and view-vs-copy, ownership and lifetime, concurrency, error and
-partial-failure behavior, compatibility with callers and serialized data.
-For configuration, docs, migrations, operations, or experiments: source of
-truth, idempotency, rollout order, rollback, failure visibility,
-environment and permission assumptions, and the baseline for any
-comparison.
+- Code/data: memory and element order, mutability, alias/view/copy, ownership/lifetime, concurrency, errors/partial failure, caller and serialized-data compatibility.
+- Config/docs/migrations/operations/experiments: source of truth, idempotency, rollout, rollback, failure visibility, environment, permissions and comparison baseline.
 
-If the plan freezes existing behavior with characterization tests,
-distinguish an intentional guarantee from a known bug preserved only for
-migration safety.
+Distinguish behavioral guarantees from bugs preserved temporarily by characterization tests for migration safety.
 
 ## 4. Check Slicing and Sequencing
 
-Prefer vertical phases that leave the system coherent and testable. For
-each phase: does it produce a validated result; are dependencies ready;
-can it stop or roll back without corrupting later work; if two
-implementations coexist, is the window bounded and one side a thin
-adapter; does a later phase need evidence an earlier one destroys?
-Identify the first phase at which each problem becomes blocking.
+Prefer coherent, independently checkable vertical phases. Verify dependencies, a validated result, and stop/rollback safety for later work. Bound coexistence to a thin adapter on one side. Preserve evidence later phases need. Name where each blocker first matters.
 
 ## 5. Map Claims to Enforcement
 
-For every important claim, record what enforces it: an executable test or
-command; build, type, schema, permission, or configuration enforcement; a
-review-only convention; manual observation; or nothing. Documentation is
-not executable enforcement, and a guardrail is not a sandbox. Call out
-claims whose stated confidence exceeds their enforcement.
+For each material claim, name the actual enforcement: test/command, build/type/schema/permission/config, review-only convention, manual observation, or none. Documentation is not executable enforcement; guardrails aren't a sandbox. Flag overclaims.
 
 ## 6. Check Gates and Exit Criteria
 
-Each phase should declare a red gate or pre-change observation when
-meaningful (with why it is the right signal), a green validation,
-falsifiable exit criteria, stop conditions, rollback or handoff after
-failure, and a meaningful progress/stop condition for retry loops. Respect
-any explicit task-specific bounds. Do not accept "tests pass",
-"works", or "performance improves" without the command, workload,
-baseline, or threshold.
+Require a right-reason red signal or pre-change observation where meaningful, green checks, falsifiable exit, stop and rollback/handoff on failure. Retry loops need meaningful progress/stop conditions; honor explicit task bounds. Require relevant commands, workloads, baselines and thresholds for success claims.
 
 ## 7. Check Downstream Coupling
 
-Trace important changes to callers, adapters, tests and fixtures, docs,
-build/packaging/CI, and monitoring or operational procedures. Report hidden
-consumers that would otherwise surface only during implementation.
+Trace callers, adapters, tests/fixtures, docs, build/packaging/CI and monitoring/ops; report hidden consumers.
 
 ## 8. Check Decision Provenance
 
-Separate owner-approved decisions, repository-backed facts, author
-assumptions, audit recommendations, and decisions still needing a human.
-Do not turn a recommendation into an approved requirement through
-confident wording.
+Distinguish owner decisions, repo evidence, author assumptions, audit recommendations and pending human decisions. Recommendations do not confer approval.
