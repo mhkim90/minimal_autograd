@@ -21,19 +21,8 @@ unavailable for a required L3 review, stop the phase and report it.
 
 ## Prompt
 
-```text
-Read-only independent review. Do not edit.
-Context: <project + phase>
-Read first: <smallest relevant files and diff>
-Validation: <red gate and passing checks>
-Question: <specific correctness or blocker question>
-Return findings first or "no blocker", then stop/go.
-```
+Give the project and phase, smallest relevant files or diff, red gate and passing checks, and one correctness or blocker question. Require read-only review with findings first (or “no blocker”), then stop/go.
 
 ## Job
 
-Start a fresh review job and keep its ID. Follow it with the plugin's
-`status`, `result`, and `cancel` commands, and fetch the result before
-reporting. Do not start a duplicate while a job is unresolved, and cancel
-only for a stated reason. Report the job ID, the model observed, findings,
-and the verdict, or that the review is still pending.
+Start a fresh review job and keep its ID. Poll `status` until terminal and fetch `result` before reporting. Never duplicate unresolved work. Use `cancel` only for a stated reason, not as a normal step. Report the job ID, observed model, findings and verdict, or that review is still pending.

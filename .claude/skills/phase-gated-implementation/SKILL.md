@@ -27,7 +27,16 @@ Default to one branch and one plan-plus-implementation PR; split only at a secur
 
 ## Routes
 
-Read [opencode-delegate](../opencode-delegate/SKILL.md) before selecting or using an OpenCode route. Expert consultation is for material questions or blockers. Implementers edit/test only.
+Read [opencode-delegate](../opencode-delegate/SKILL.md) before selecting or using an OpenCode route. Implementers edit/test only.
+
+Use a fresh, read-only `astra-expert` checkpoint when a focused question
+could change a material decision: before committing to a costly design,
+after the first representative diff and checks but before broader rollout,
+or before changing approach on a recurring blocker or conflicting evidence.
+Skip routine work. Give the smallest relevant evidence and ask for findings
+and the next check. No self-review, extra approval gate, or replacement
+for the required L3 finish review. Unavailable optional advice is not a
+blocker by itself; unresolved blockers and existing gates still apply.
 
 ## Each phase
 
