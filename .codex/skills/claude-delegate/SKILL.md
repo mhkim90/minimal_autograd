@@ -12,8 +12,8 @@ commands, edits, publication, network, or credentials.
 Use it for required L3 review and when architecture/API compatibility,
 security, memory or concurrency, CUDA/numerical correctness, release
 behavior, weak tests, or a disagreement make a second opinion worth its
-cost. Report the model Claude actually ran on; do not infer it from the
-route name.
+cost. Pass `model="claude-sonnet-5-6"` by default; use another model only
+if the owner requests it. Report the actual model, not the route name.
 
 ## Prompt
 
